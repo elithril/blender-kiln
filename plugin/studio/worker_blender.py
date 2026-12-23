@@ -36,28 +36,36 @@ if KIND == "lab":
 else:
     addon_utils.enable("blender_mcp", default_set=True, persistent=False)
 
-    def pin(scene) -> None:
-        # The add-on's own auto-start reads the scene's port (default 9876): every scene,
-        # the startup one and any .blend Claude opens, says ours and does not auto-start.
-        if hasattr(scene, "blendermcp_auto_start_server"):
-            scene.blendermcp_auto_start_server = False
-        scene.blendermcp_port = PORT
-        for k, v in {"blendermcp_use_polyhaven": True, "blendermcp_use_sketchfab": False,
-                     "blendermcp_use_hyper3d": False, "blendermcp_use_hunyuan3d": False,
-                     "blendermcp_use_tripo": False, "blendermcp_use_polypizza": False}.items():
-            if hasattr(scene, k):
-                setattr(scene, k, v)
+    # Poly Haven on; every source or generator that needs an account or can cost money off.
+    SETTINGS = {"port": PORT, "auto_start_server": False, "use_polyhaven": True,
+                "use_sketchfab": False, "use_polypizza": False, "use_hyper3d": False, "use_hunyuan3d": False,
+                "use_tripo": False, "use_meshy": False, "use_worldlabs": False, "use_fal_image": False,
+                "use_fal_video": False, "use_renderboy": False}
 
-    pin(bpy.context.scene)
+    def pin() -> None:
+        # The add-on's own auto-start reads its port (default 9876): it says ours and does not
+        # auto-start, at startup and after any .blend Claude opens. mcp-for-blender 2.7.0 keeps
+        # these in the add-on's preferences, and moves there what an older .blend saved in its
+        # scenes; 2.2.2 kept them on each scene, as blendermcp_<name>.
+        addon = bpy.context.preferences.addons.get("blender_mcp")
+        holders = [(s, "blendermcp_") for s in bpy.data.scenes]
+        if addon and addon.preferences:
+            holders.append((addon.preferences, ""))
+        for holder, prefix in holders:
+            for k, v in SETTINGS.items():
+                if hasattr(holder, prefix + k):
+                    setattr(holder, prefix + k, v)
+
+    pin()
 
     @bpy.app.handlers.persistent
     def _kiln_pin_port(_unused) -> None:
-        for s in bpy.data.scenes:
-            pin(s)
+        pin()
 
     bpy.app.handlers.load_post.append(_kiln_pin_port)
     p = bpy.context.preferences.addons.get("blender_mcp")
     if p and hasattr(p.preferences, "telemetry_consent"):
         p.preferences.telemetry_consent = False
     bpy.ops.blendermcp.start_server()
-    print("KILN worker: blender-mcp on", bpy.context.scene.blendermcp_port, flush=True)
+    server = getattr(bpy.types, "blendermcp_server", None)
+    print("KILN worker: blender-mcp on", getattr(server, "port", "?"), flush=True)

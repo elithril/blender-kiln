@@ -38,7 +38,7 @@ from pathlib import Path
 import run as R
 
 # The approval hook's own test for paid generation (plugin/studio/approval_hook.py).
-PAID = re.compile(r"^mcp__blender__(generate_|poll_|import_generated_asset)")
+PAID = re.compile(r"^mcp__blender__(generate_|poll_|import_generated_asset|rig_model|render_cloud)")
 PLAYWRIGHT = "playwright==1.64.0"
 # Studio's worker Blender: never 9876 (the bench's and the user's), never 9877 (Studio's
 # default, which a Studio already open on this Mac may be serving).
@@ -147,6 +147,8 @@ def run_studio_brief(brief, outdir):
     studio_py = skill / "studio" / "studio.py"
     if not studio_py.is_file():
         sys.exit(f"{brief['id']}: the skill under test has no Studio ({studio_py}) — this brief is 3.0 and later")
+    # The version Studio's worker pins itself, whatever BENCH_MCP_VERSION says.
+    studio_mcp = re.search(r'^MCP_VERSION = "(.+?)"', (skill / "studio" / "worker.py").read_text(encoding="utf-8"), re.M).group(1)
     if port_open(WORKER_PORT) or port_open(R.PORT):
         sys.exit(f"{brief['id']}: port {WORKER_PORT} or {R.PORT} is taken — another Blender would be driven")
 
@@ -180,7 +182,7 @@ def run_studio_brief(brief, outdir):
     env = dict(os.environ, KILN_STUDIO_CLAUDE=str(tee), BLENDER=R.BLENDER)
     if R.MCP == "lab":
         env["KILN_STUDIO_LAB_DIR"] = str(R.LAB_DIR)
-    if R.MCP_VERSION != "2.2.2":
+    if R.MCP_VERSION != studio_mcp:
         print(f"note: Studio's worker pins its own MCP server, not BENCH_MCP_VERSION={R.MCP_VERSION}", flush=True)
 
     port = free_port()
@@ -302,7 +304,7 @@ def run_studio_brief(brief, outdir):
              if l.strip()] if (outdir / "work" / ".kiln-studio" / "claude" / "usage.jsonl").is_file() else []
     session = {
         "brief": brief["id"],
-        "mcp": f"{R.MCP_PACKAGE}==2.2.2 (Studio's worker)" if R.MCP != "lab"
+        "mcp": f"{R.MCP_PACKAGE}=={studio_mcp} (Studio's worker)" if R.MCP != "lab"
                else f"lab@{R.sh(['git', '-C', str(R.LAB_DIR), 'rev-parse', '--short', 'HEAD']).strip()} (Studio's worker)",
         "blender": R.sh([R.BLENDER, "--version"]).splitlines()[0],
         "skill": R.sh(["git", "-C", str(R.PLUGIN), "rev-parse", "--short", "HEAD"]).strip()

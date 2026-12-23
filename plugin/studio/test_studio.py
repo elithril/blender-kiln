@@ -1039,30 +1039,49 @@ def holes(s) -> list[str]:
 
 
 class Language(unittest.TestCase):
-    """French is complete: a string added in English without its French fails here."""
+    """Every language is complete: a string added in English without its French or its Thai
+    fails here."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.fr = json.loads((STATIC / "i18n" / "fr.json").read_text())
+        cls.langs = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (STATIC / "i18n").glob("*.json")}
 
-    def test_every_page_string_has_its_french(self) -> None:
+    def test_every_language_the_page_offers_has_its_words(self) -> None:
+        import handoff
+        import phoneshare
+        offered = re.search(r"export const LANGS = \{(.*?)\};", (STATIC / "i18n.js").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(set(re.findall(r"(\w+):", offered)), {"en", *self.langs})
+        for lang in self.langs:   # the package's sheet and the phone's page too
+            self.assertEqual(set(handoff.WORDS[lang]), set(handoff.WORDS["en"]), lang)
+            self.assertEqual(set(phoneshare.WORDS[lang]), set(phoneshare.WORDS["en"]), lang)
+
+    def test_every_page_string_is_translated(self) -> None:
         keys = ui_strings()
         self.assertGreater(len(keys), 400)   # the extractor still finds the page's strings
-        self.assertEqual(sorted(keys - set(self.fr["ui"])), [])
-        for en, fr in self.fr["ui"].items():
-            self.assertEqual(holes(en), holes(fr), en)
+        for lang, d in self.langs.items():
+            self.assertEqual(sorted(keys - set(d["ui"])), [], lang)
+            for part in ("ui", "errors"):
+                for en, words in d.get(part, {}).items():
+                    self.assertEqual(holes(en), holes(words), f"{lang}: {en}")
 
-    def test_every_check_code_has_its_french(self) -> None:
-        self.assertEqual(sorted(set(checks.MESSAGES) ^ set(self.fr["checks"])), [])
-        for code, en in checks.MESSAGES.items():
-            fr = self.fr["checks"][code]
-            self.assertEqual(isinstance(en, list), isinstance(fr, list), code)
-            self.assertEqual(holes(en), holes(fr), code)
+    def test_every_check_code_is_translated(self) -> None:
+        for lang, d in self.langs.items():
+            self.assertEqual(sorted(set(checks.MESSAGES) ^ set(d["checks"])), [], lang)
+            for code, en in checks.MESSAGES.items():
+                words = d["checks"][code]
+                self.assertEqual(isinstance(en, list), isinstance(words, list), f"{lang}: {code}")
+                self.assertEqual(holes(en), holes(words), f"{lang}: {code}")
+
+    def test_finishes_named_in_thai_have_files_of_their_own(self) -> None:
+        self.assertEqual(sl.finish_slug("Noir mat"), "noir-mat")
+        self.assertEqual(sl.finish_slug("Chêne foncé"), "chene-fonce")
+        self.assertEqual(sl.finish_slug("ไม้วอลนัต เข้ม"), "ไม้วอลนัต-เข้ม")
 
     def test_the_words_a_finding_carries_are_translated(self) -> None:
         words = {*checks.WORDS, *checks.LABELS, *checks.LICENCE_KIND.values(), *checks.CATEGORY_LABEL.values(),
                  *checks.TIERS, *checks.EXPECTED_HEIGHT}
-        self.assertEqual(sorted(words - set(self.fr["ui"])), [])
+        for lang, d in self.langs.items():
+            self.assertEqual(sorted(words - set(d["ui"])), [], lang)
         src = Path(checks.__file__).read_text()
         self.assertEqual(sorted(set(re.findall(r'_check\("\w+", "([^"]+)"', src)) - set(checks.LABELS)), [])
 

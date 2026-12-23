@@ -41,7 +41,8 @@ READ_ONLY = {"ls", "cat", "head", "tail", "wc", "file", "stat", "grep", "rg", "e
              "du", "date", "sort", "uniq", "cut", "tr", "jq", "basename", "dirname", "realpath", "test",
              "true", "printf", "diff", "shasum", "md5", "sha256sum", "tree"}
 # Blender MCP tools that can spend credits (rule 5): never automatic.
-PAID = re.compile(r"^mcp__blender__(generate_|poll_|import_generated_asset)")
+# mcp-for-blender 2.7.0 added rig_model (a provider's credits) and render_cloud (a paid render farm).
+PAID = re.compile(r"^mcp__blender__(generate_|poll_|import_generated_asset|rig_model|render_cloud)")
 GLTF_TRANSFORM_STEPS = {"inspect", "validate", "draco", "meshopt", "webp", "ktx2", "resize", "dedup", "prune"}
 HARMLESS_REDIRECTS = re.compile(r"\s*(?:2>&1|&>\s*/dev/null|[12]?>\s*/dev/null)")
 

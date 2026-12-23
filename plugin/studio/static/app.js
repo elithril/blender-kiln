@@ -9,7 +9,7 @@
 // with a divider (one camera) or side by side, pins stick to the surface and follow
 // the animation, and History is one chronological feed.
 import { Viewer, Offscreen, Superseded } from './viewer.js';
-import { t, tp, N_, applyI18n, setUnits, getUnits, setLang, getLang, loadLanguage, setCheckMessages, renderMsg, LANGS, fmtN, fmtK, fmtB, fmtD, fmtLen, fmtPct, ago, stamp } from './i18n.js';
+import { t, tp, N_, applyI18n, setUnits, getUnits, setLang, getLang, loadLanguage, setCheckMessages, renderMsg, LANGS, fmtN, fmtK, fmtB, fmtD, fmtLen, fmtPct, ago, stamp, locale, tErr } from './i18n.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -72,9 +72,12 @@ async function api(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(tErr(data.error) || `${res.status} ${res.statusText}`);
   return data;
 }
+// Where a pin is, in words (viewer.js region): kept in English in the note, for Claude.
+const REGION = [N_('top'), N_('middle height'), N_('bottom'), N_('front (-Y)'), N_('mid depth'), N_('back (+Y)'), N_('+X side'), N_('centre'), N_('-X side')];
+const regionWords = (r) => (r || '').split(', ').map((x) => (REGION.includes(x) ? t(x) : x)).join(', ');
 const assetApi = (id, rest = '', opts) => api(`/api/asset/${enc(id)}${rest}`, opts);
 
 // ── panels: they resize the view, and fold into rails ────────────────────────
@@ -1155,8 +1158,8 @@ function renderFinishes() {
     : esc(t('No glTF output yet: the finishes go in the web file Claude makes.'));
   renderDeclineFoot();
 }
-// A finish's name in a file name, as sl.finish_slug: "Noir mat" -> "noir-mat".
-const finishSlug = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'finish';
+// A finish's name in a file name, as sl.finish_slug: "Noir mat" -> "noir-mat"; Thai letters stay.
+const finishSlug = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]+/g, '-').replace(/^-|-$/g, '') || 'finish';
 function finishAsk(d) {
   const have = finishesOf(d), base = have.length ? have : [t('Current')];
   const files = finishFiles(d).map((x) => x.file.split('/').slice(-2).join('/'));
@@ -1272,7 +1275,7 @@ async function openPhone() {
   $('#ph-title').textContent = t('See {name} on your phone', { name: d.name });
   $('#ph-url').textContent = link.url;
   $('#ph-when').textContent = [link.ios && t('iPhone and iPad: AR Quick Look'), link.android && t('Android: Scene Viewer'),
-    t('valid until {time}', { time: new Date(link.expires * 1000).toLocaleTimeString(getLang() === 'fr' ? 'fr-FR' : 'en-US', { hour: '2-digit', minute: '2-digit' }) })].filter(Boolean).join(' · ');
+    t('valid until {time}', { time: new Date(link.expires * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })].filter(Boolean).join(' · ');
   // A countdown, big: when it ends the link no longer opens.
   clearInterval(phoneTimer);
   const total = (link.minutes || 15) * 60;
@@ -1313,7 +1316,7 @@ $('#phone').addEventListener('close', () => clearInterval(phoneTimer));
 $('#ph-stop').onclick = async () => { try { await api('/api/phone/stop', { method: 'POST', body: {} }); } catch { /* closed anyway */ } $('#phone').close(); toast(esc(t('Sharing stopped: the link no longer opens.')), 'ok'); };
 
 const fmtSize = (n) => {
-  const fr = getLang() === 'fr', num = (x, d) => x.toLocaleString(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: d });
+  const fr = getLang() === 'fr', num = (x, d) => x.toLocaleString(locale(), { maximumFractionDigits: d });
   return n >= 1048576 ? `${num(n / 1048576, 1)} ${fr ? 'Mo' : 'MB'}` : n >= 1024 ? `${num(Math.round(n / 1024), 0)} ${fr ? 'Ko' : 'KB'}` : `${n} ${fr ? 'o' : 'B'}`;
 };
 // The download dialog: every output there, checked; one file alone downloads as is, else a zip.
@@ -1410,7 +1413,7 @@ function onExport(ev) {
   exportsNow.delete(ev.id);
   const a = state.byId.get(ev.id), names = ev.kinds.map((k) => t(OUTPUTS.find((o) => o.key === k).name)).join(', ');
   if (ev.ok) toast(esc(t('{out} output of {name} ready ({s} s).', { out: names, name: a?.name || ev.id, s: ev.seconds })), 'ok', 6000);
-  else toast(`${esc(t('The {out} output of {name} did not pass its check: {why}', { out: names, name: a?.name || ev.id, why: ev.error }))} <button class="linkish" data-out-claude="${ev.kinds[0]}">${esc(t('Ask Claude'))}</button>`, 'warn', 15000);
+  else toast(`${esc(t('The {out} output of {name} did not pass its check: {why}', { out: names, name: a?.name || ev.id, why: tErr(ev.error) }))} <button class="linkish" data-out-claude="${ev.kinds[0]}">${esc(t('Ask Claude'))}</button>`, 'warn', 15000);
   if (ev.id === state.id) fetchDetail();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-out-claude]'); if (b) makeOutput(b.dataset.outClaude, true, true); });
@@ -1683,7 +1686,7 @@ function openComposer(draft) {
   hint('');
   const a = draft.anchor;
   const where = a
-    ? `${esc(a.object || a.mesh || t('the model'))}${a.material ? ` · ${esc(a.material)}` : ''}${a.bone ? ` · ${esc(t('bone {b}', { b: a.bone }))}` : ''} · ${esc(a.region)}<br>${esc(t('Blender {p}', { p: a.point_blender.map((x) => fmtD(x, 3)).join(', ') }))}`
+    ? `${esc(a.object || a.mesh || t('the model'))}${a.material ? ` · ${esc(a.material)}` : ''}${a.bone ? ` · ${esc(t('bone {b}', { b: a.bone }))}` : ''} · ${esc(regionWords(a.region))}<br>${esc(t('Blender {p}', { p: a.point_blender.map((x) => fmtD(x, 3)).join(', ') }))}`
     : esc(t('Whole model · the current view is saved with the note'));
   $('#composer-where').innerHTML = `<i class="${a ? '' : 'whole'}"></i><span>${where}</span>`;
   $('#composer').hidden = false;
@@ -1871,7 +1874,7 @@ function noteEl(n) {
     ${state.editing === n.id
       ? `<textarea class="edit-text" rows="3" aria-label="${esc(t('Note text'))}">${esc(n.text)}</textarea><div class="actions" style="margin-bottom:8px"><button class="btn sm accent" data-act="save-edit">${esc(t('Save'))}</button><button class="btn sm" data-act="cancel-edit">${esc(t('Cancel'))}</button></div>`
       : `<p class="text">${esc(n.text)}</p>`}
-    ${a ? `<div class="where">${esc(a.object || a.mesh || '')}${a.material ? ` · ${esc(a.material)}` : ''}${a.bone ? ` · ${esc(t('bone {b}', { b: a.bone }))}` : ''} · ${esc(a.region || '')}</div>` : ''}
+    ${a ? `<div class="where">${esc(a.object || a.mesh || '')}${a.material ? ` · ${esc(a.material)}` : ''}${a.bone ? ` · ${esc(t('bone {b}', { b: a.bone }))}` : ''} · ${esc(regionWords(a.region))}</div>` : ''}
     ${stale && n.status === 'open' ? `<div class="stale">${esc(t('Made on an earlier version ({h}); the model has changed since.', { h: n.version.hash.slice(0, 7) }))}</div>` : ''}
     ${shots ? `<div class="shots${before && (after || waiting) ? '' : ' one'}">${shots}</div>` : ''}
     ${(n.thread || []).length ? `<div class="thread">${n.thread.map(replyHtml).join('')}</div>` : ''}
@@ -2047,7 +2050,7 @@ function renderChecks() {
   const blocks = [];
   const cfg = Object.entries(c.config || {}).filter(([k]) => ['type', 'tier', 'target', 'style'].includes(k));
   blocks.push(`<div class="block"><h3>${esc(t('Health'))} · ${esc(head)}</h3>${rows.map(checkRow).join('') || `<p class="dim">${esc(t('Nothing to check.'))}</p>`}
-    ${cfg.length ? `<p class="dim small" style="margin:10px 0 0">${esc(t('From the production log:'))} ${cfg.map(([k, x]) => `${esc(t(k))} <b>${esc(x)}</b>`).join(' · ')}</p>` : ''}</div>`);
+    ${cfg.length ? `<p class="dim small" style="margin:10px 0 0">${esc(t('From the production log:'))} ${cfg.map(([k, x]) => `${esc(t(k))} <b>${esc(t(x))}</b>`).join(' · ')}</p>` : ''}</div>`);
   if (c.fidelity.length) blocks.push(fidelityBlock(c.fidelity));
   if (c.batch) blocks.push(batchBlock(c.batch));
   tab.innerHTML = blocks.join('');
@@ -2698,7 +2701,7 @@ function claudeEntry(e, results, job) {
     case 'system':
       return `<div class="cl-sys">${esc(systemWords(e.text))}</div>`;
     case 'error':
-      return `<div class="cl-card err"><div class="k">${esc(t('Claude could not go on'))}</div><p>${esc(e.text)}</p></div>`;
+      return `<div class="cl-card err"><div class="k">${esc(t('Claude could not go on'))}</div><p>${esc(tErr(e.text))}</p></div>`;
     case 'result': {
       if (e.text) return `<div class="cl-sys">${esc(t(e.text))}</div>`;
       // A Create request done: its model, one click away.
@@ -3286,7 +3289,7 @@ async function importFiles(files) {
       const q = new URLSearchParams({ name: f.name, ...(folder ? { folder } : {}) });
       const res = await fetch(`/api/import?${q}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || res.statusText);
+      if (!res.ok) throw new Error(tErr(data.error) || res.statusText);
       saved.push(data.path);
     } catch (e) { toast(t('Could not import {f}: {e}', { f: esc(f.name), e: esc(e.message) }), 'warn', 8000); return; }
   }
@@ -3358,7 +3361,7 @@ let projectInfo = null;
 const targetName = (v) => ({ web: t('Web'), desktop: t('Unity / Unreal'), print: t('3D print') }[v] || v);
 function segSet(id, value) { $$(`${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === value)); }
 function switchSet(id, on) { $(id).setAttribute('aria-checked', String(!!on)); }
-// Language: English or French, switched in place — every word drawn again.
+// Language: English, French or Thai, switched in place — every word drawn again.
 function syncLang() {
   $('#set-lang').innerHTML = Object.entries(LANGS).map(([k, name]) => `<button data-v="${k}" lang="${k}">${esc(name)}</button>`).join('');
   segSet('#set-lang', getLang());
@@ -3514,7 +3517,7 @@ function accountWords(a) {
   if (a.ok) return plan ? t('your Claude {plan} subscription', { plan }) : t('your Claude subscription');
   if (a.account === 'api_key') return t('No API key yet: paste one below.');
   if (a.account === 'account' && /not logged in/.test(a.message)) return t('This account is not logged in yet: Log in…');
-  return a.message || t('Claude Code is not ready');
+  return tErr(a.message) || t('Claude Code is not ready');
 }
 async function saveClaude(updates, what) {
   claudeNote(t('Saving…'));
@@ -3721,8 +3724,8 @@ window.addEventListener('hashchange', fromHash);
 (async () => {
   applyTheme();
   setUnits(prefs.units);
-  // The language: the one chosen, else the browser's when Studio speaks it.
-  const want = prefs.lang || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en');
+  // The language: the one chosen in Settings, else French on a French browser, else Thai.
+  const want = prefs.lang || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'th');
   try { await loadLanguage(want); setLang(want); } catch { setLang('en'); }
   try { setCheckMessages((await api('/api/messages')).messages); } catch { /* the server's English text stands in */ }
   applyI18n();

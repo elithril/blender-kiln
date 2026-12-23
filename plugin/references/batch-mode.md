@@ -223,8 +223,9 @@ For each asset where `status` is `pending`, `failed`, or `redo` (in manifest ord
                  blk.remove(d)
 
    NEVER `bpy.ops.wm.read_homefile(use_empty=True)`. It builds a fresh scene,
-   and the addon stores every integration flag as a SCENE property
-   (`scene.blendermcp_use_polyhaven`, `_sketchfab`, `_hunyuan3d`, `_hyper3d`).
+   and the addon, in `mcp-for-blender` 2.2.2, stores every integration flag as a SCENE
+   property (`scene.blendermcp_use_polyhaven`, `_sketchfab`, `_hunyuan3d`, `_hyper3d`; 2.7.0
+   keeps them in the add-on's preferences).
    A fresh scene resets them all to False, and a disabled integration does not
    error — its command stops being registered, so the next call answers
    `Unknown command type`. Measured: asset 1 succeeds, the clear runs, and every

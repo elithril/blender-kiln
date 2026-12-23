@@ -121,8 +121,8 @@ every `.glb .gltf .fbx .obj .usdz .3mf .stl` under it shows up, and kiln's `_ori
   the log records, and the fidelity measure against the reference photo.
 - **Watch it built** — once the brief is confirmed, the page opens the model kiln is building
   and reloads it after each phase; a dot per model shows what kiln is on.
-- Every command by name (⌘K), seven themes (high contrast among them), English and French, a
-  playable tutorial on an example model, a tip the first time you meet each feature.
+- Every command by name (⌘K), seven themes (high contrast among them), English, French
+  and Thai, a playable tutorial on an example model, a tip the first time you meet each feature.
 
 **No extra service.** Studio is a Python standard-library server bound to `127.0.0.1`; only
 the phone link reaches your local network. Claude runs on the account you choose in Settings —

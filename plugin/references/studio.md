@@ -277,7 +277,7 @@ Claude off in Studio, its request is copied for Claude Code. "Download" opens a
 dialog: each output checked, with its files, their size and use (`/api/asset/<id>/outputs`),
 and "Add a sheet". One file alone without the sheet downloads as is; otherwise a zip
 (`/api/asset/<id>/package?outs=…&sheet=0|1`, `studio/handoff.py`): each output in its folder,
-and the sheet — LISEZ-MOI.md or README.md — with the size, each file's use and triangles, the outputs to
+and the sheet — README.md, LISEZ-MOI.md or อ่านก่อน.md, by language — with the size, each file's use and triangles, the outputs to
 redo, and the licences of the log; never the source nor kiln's working files. Its
 variations are listed too, ticked by default (the user unticks): each goes in
 `variations/<name>/` (`variantes/` in French) with the same kinds of outputs, and the
@@ -415,8 +415,8 @@ Statuses: `open` → `addressed` (you) → `resolved` (the user) or `wontfix`.
 
 The page's **Settings** (the gear under the list, or ⌘K → Settings) has two parts.
 
-**Personal** — this browser only, never in the project: the language (English or French;
-the browser's by default), the theme (Dark, Light, High contrast, Forge, Neon, Studio, Minimal) and an accent colour
+**Personal** — this browser only, never in the project: the language (English, French or
+Thai; Thai by default, French on a French browser), the theme (Dark, Light, High contrast, Forge, Neon, Studio, Minimal) and an accent colour
 (Forge, Neon and Studio have their own), rows Normal or Compact, the shading and the view a model
 opens in, lengths in metres or centimetres, whether fixed pins start hidden. Nothing for
 you to read.

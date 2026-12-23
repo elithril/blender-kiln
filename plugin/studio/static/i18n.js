@@ -5,11 +5,14 @@
 
 const DICTS = { en: {} };
 const CHECKS = { en: {} };   // checks.py MESSAGES, per language
+const ERRORS = {};           // the server's error messages, per language: [pattern, words]
 let lang = 'en';
 let units = 'm';
 
-export const LANGS = { en: 'English', fr: 'Français' };
-// A language's words: static/i18n/<code>.json, { "ui": {English: …}, "checks": {code: …} }.
+export const LANGS = { en: 'English', fr: 'Français', th: 'ไทย' };
+const LOCALES = { en: 'en-US', fr: 'fr-FR', th: 'th-TH' };
+// A language's words: static/i18n/<code>.json, { "ui": {English: …}, "checks": {code: …},
+// "errors": {the server's English: …} } (errors is optional: without it they stay in English).
 export async function loadLanguage(code) {
   if (code === 'en' || DICTS[code]) return;
   const r = await fetch(`/static/i18n/${code}.json`);
@@ -17,6 +20,7 @@ export async function loadLanguage(code) {
   const d = await r.json();
   DICTS[code] = d.ui || {};
   CHECKS[code] = d.checks || {};
+  ERRORS[code] = Object.entries(d.errors || {}).map(([en, words]) => [errorPattern(en), words]);
 }
 export function setCheckMessages(en) { CHECKS.en = en || {}; }
 // A marker for words the page translates later: the extractor (test_studio.py) finds them.
@@ -25,12 +29,21 @@ export const getLang = () => lang;
 export function setLang(code) { lang = DICTS[code] ? code : 'en'; document.documentElement.lang = lang; }
 export function setUnits(u) { units = u === 'cm' ? 'cm' : 'm'; }
 export const getUnits = () => units;
-const locale = () => (lang === 'fr' ? 'fr-FR' : 'en-US');
+export const locale = () => LOCALES[lang];
 
 // t('{n} open', { n: 3 }): {name} placeholders, values inserted as given.
 export function t(en, params) {
   const s = (DICTS[lang] && DICTS[lang][en]) || en;
   return params ? s.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m)) : s;
+}
+// A server message in the language, when it has it: "no asset {id}" matches "no asset 'x'".
+const errorPattern = (en) => new RegExp(`^${en.split(/\{(\w+)\}/).map((p, i) => (i % 2 ? `(?<${p}>.+?)` : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')}$`, 's');
+export function tErr(msg) {
+  for (const [re, words] of ERRORS[lang] || []) {
+    const m = re.exec(msg ?? '');
+    if (m) return words.replace(/\{(\w+)\}/g, (_, k) => tErr(m.groups[k]));
+  }
+  return msg;
 }
 // tp(n, '{n} note', '{n} notes'): the form for n, in the language's plural rule.
 const plural = {};

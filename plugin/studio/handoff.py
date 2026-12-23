@@ -59,6 +59,23 @@ WORDS = {
         "variant": "Variante · {name}", "variants_dir": "variantes",
         "finishes": " — {n} finitions (variantes de matériaux glTF) : {list}",
     },
+    "th": {
+        "sheet": "อ่านก่อน.md", "made": "จัดเตรียมด้วย kiln เมื่อ {date}", "size": "{x} × {y} × {z} ซม. (กว้าง × ลึก × สูง)",
+        "files": "ไฟล์", "head": "| โฟลเดอร์ | ไฟล์ | ใช้สำหรับ | ขนาด | สามเหลี่ยม |",
+        "web": "เว็บไซต์ — glTF บีบอัดด้วย Draco: เว็บไซต์ต้องมีตัวถอดรหัส Draco (three.js: DRACOLoader)",
+        "web_plain": "เว็บไซต์ — glTF",
+        "game": "Unity, Unreal", "ar_usdz": "iPhone, iPad, Vision Pro (AR Quick Look)", "ar_glb": "Android (Scene Viewer)",
+        "print_3mf": "โปรแกรมสไลซ์: ทุกชิ้นส่วน หน่วยเป็นมิลลิเมตร", "print_stl": "หนึ่งชิ้นส่วน หน่วยเป็นมิลลิเมตร",
+        "stale": "**ต้องทำใหม่:** {outs} — สร้างไว้ก่อนโมเดลเปลี่ยนครั้งล่าสุด",
+        "lic": "สัญญาอนุญาต", "lic_none": "ไม่มีของจากภายนอก: kiln สร้างทั้งหมด",
+        "lic_nolog": "ไม่มีบันทึกการสร้าง: ตรวจสัญญาอนุญาตของสิ่งที่ดาวน์โหลดมาก่อนเผยแพร่",
+        "lic_kind": {"non-commercial": "ห้ามใช้เชิงพาณิชย์", "attribution required": "ต้องให้เครดิตผู้สร้าง",
+                     "free": "ใช้ได้ฟรี", "check the terms": "อ่านเงื่อนไขก่อนใช้"},
+        "kept": "ไม่ได้อยู่ในชุดนี้", "kept_text": "ต้นฉบับ (ไฟล์ .blend, `_original.glb`, บันทึกการสร้าง) อยู่ในโปรเจกต์: `{dir}/`",
+        "outs": {"web": "เว็บ", "game": "เกม", "ar": "AR", "print": "พิมพ์ 3D"},
+        "variant": "แบบดัดแปลง · {name}", "variants_dir": "variations",
+        "finishes": " — {n} ผิววัสดุ (glTF material variants): {list}",
+    },
 }
 
 
@@ -295,7 +312,7 @@ def make_package(project: sl.Project, a: sl.Asset, lang: str = "en", outs: list[
     dims = (sl.variant_stats(src) if src else None) or {}
     dims = dims.get("dimensions_blender") or next(
         ((sl.variant_stats(v) or {}).get("dimensions_blender") for v in a.variants if (sl.variant_stats(v) or {}).get("dimensions_blender")), None)
-    lines = [f"# {a.name}", "", w["made"].format(date=time.strftime("%d/%m/%Y" if lang == "fr" else "%Y-%m-%d"))
+    lines = [f"# {a.name}", "", w["made"].format(date=time.strftime("%d/%m/%Y" if lang in ("fr", "th") else "%Y-%m-%d"))
              + (" · " + w["size"].format(x=_num(dims[0] * 100, lang, 1), y=_num(dims[1] * 100, lang, 1), z=_num(dims[2] * 100, lang, 1)) if dims else ""), "",
              f"## {w['files']}", ""]
     lines += _table(packed[0][2], packed[0][3], w, lang)

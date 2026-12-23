@@ -19,6 +19,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shares with ahujasid's, and which server to use when both are listed; the connection check
   (`get_objects_summary`).
 
+### Added — Kiln Studio in Thai
+
+- Settings → Display → Language has Thai: every word of the page, the checks, the tutorial, the
+  server's messages, the package's sheet and the phone's AR page (`static/i18n/th.json`). It is the
+  language Studio opens in until another is chosen (French on a French browser).
+- Claude answers in Thai when Studio is in Thai.
+- The tutorial's scripted replies, the place of a pin and the log's values under the checks are
+  translated like the rest, in French too.
+- Two finishes named in Thai get a USDZ each: `finish_slug` keeps Thai letters.
+
+### Changed — `mcp-for-blender` 2.7.0 in Kiln Studio
+
+- Studio's worker pins `mcp-for-blender` 2.7.0 (was 2.2.2), server and add-on. The add-on now keeps
+  its port and switches in its preferences instead of the scene: `worker_blender.py` sets either.
+- The approval hook also holds `rig_model` and `render_cloud`, new in 2.7.0, which can spend
+  credits: they wait for the user like the `generate_*` tools.
+
+### Fixed — stopping Kiln Studio's runs on Windows
+
+- **Stop** in the page answered `Unsupported signal: 2` and Claude went on working. It now ends the
+  run and everything it started; the conversation goes on with the next message.
+- `studio.py stop` left the Claude run, its MCP servers and Studio's Blender running (12 processes
+  in the measured case). It now asks Studio to end them itself (`POST /api/quit`).
+
 ## [3.0.0] — 2026-10-30
 
 kiln 3.0 gathers everything since 2.2.0: the sections below, and [2.3.0](#230--2026-10-12), which

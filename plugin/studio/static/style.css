@@ -1402,3 +1402,14 @@ svg.spark { width: 14px; height: 14px; fill: var(--new); stroke: none; flex: non
 @container (max-width: 440px) { .coach.inline > * { grid-column: 1 / -1; } .coach.inline > button { justify-self: end; } }   /* narrow: Got it below */
 @keyframes coach-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .coach { animation: none; } }
+
+/* Thai: neither typeface has its letters, so each system's own Thai font follows them. Its
+   vowels and tone marks stack above and below: no letter-spacing between them. They are
+   small beside Latin at the same size: 115%. */
+@font-face { font-family: 'Kiln Thai'; font-weight: 400 500; size-adjust: 115%; unicode-range: U+0E00-0E7F; src: local('Leelawadee UI'), local('Thonburi'), local('Noto Sans Thai'); }
+@font-face { font-family: 'Kiln Thai'; font-weight: 600 800; size-adjust: 115%; unicode-range: U+0E00-0E7F; src: local('Leelawadee UI Bold'), local('Thonburi Bold'), local('Noto Sans Thai Bold'); }
+html[lang=th] {
+  --font: 'Sora', 'Kiln Thai', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Kiln Thai', ui-monospace, monospace;
+}
+html[lang=th] * { letter-spacing: 0 !important; }

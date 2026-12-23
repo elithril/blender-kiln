@@ -54,7 +54,7 @@ RESERVED_PORT = 9876
 # ahujasid's server and its bundled add-on together, pinned by their real name: `blender-mcp`
 # 2.0.0 is a shim that installs the latest `mcp-for-blender`, so "blender-mcp==2.0.0" pinned nothing.
 MCP_PACKAGE = "mcp-for-blender"
-MCP_VERSION = "2.2.2"
+MCP_VERSION = "2.7.0"
 JOB_KINDS = ("chat", "notes", "create", "answer", "resume", "setup")
 SETUP_KEY = "setup"
 STATES = ("queued", "running", "waiting", "done", "failed", "stopped")
@@ -294,6 +294,19 @@ def mcp_config(project: sl.Project, port: int, kind: str) -> dict:
               "env": {"KILN_STUDIO_ROOT": str(project.root)}}
     # Named "blender" like the user's own, so the skill's mcp__blender__* calls reach it.
     return {"mcpServers": {"blender": blender, "kiln-studio": studio}}
+
+
+def interrupt(proc: subprocess.Popen) -> None:
+    """End a Claude run: the way Ctrl-C does, where another process can be sent that. Windows
+    cannot (send_signal refuses SIGINT), and ending claude.exe alone leaves its MCP servers and
+    commands running: there, the run's whole process tree ends. The session stays resumable
+    either way, but a run ended on Windows reports no cost."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        proc.send_signal(signal.SIGINT)
 
 
 class _PidProc:
@@ -604,7 +617,10 @@ def system_context(project: sl.Project, job: dict, port: int, lang: str) -> str:
     # are in English, and a line at the end of English instructions was not enough to hold it.
     language = ("Écris tous tes messages à l'utilisateur en français, du premier au dernier, y compris les bilans "
                 "et les blocs du skill, même si ces instructions et les sorties d'outils sont en anglais."
-                if lang == "fr" else "Write every message to the user in English, unless they write in another language.")
+                if lang == "fr" else
+                "เขียนทุกข้อความถึงผู้ใช้เป็นภาษาไทย ตั้งแต่ข้อความแรกถึงข้อความสุดท้าย รวมถึงรายงานและบล็อกของ skill "
+                "แม้ว่าคำสั่งเหล่านี้และผลลัพธ์ของเครื่องมือจะเป็นภาษาอังกฤษ"
+                if lang == "th" else "Write every message to the user in English, unless they write in another language.")
     return "\n".join([
         language,
         "You are running inside Kiln Studio, the user's browser page, started by its Claude worker with "
@@ -762,7 +778,7 @@ class Worker:
         ctx = clean_context(context)
         prompt = "\n".join([*context_lines(ctx), text]) if ctx else text
         job = {"prompt": prompt, "context": ctx, "id": sl.new_id("j"), "kind": kind, "asset": asset, "request": request,
-               "key": self.store.canonical(key or thread_key(kind, asset, request)), "text": text, "lang": lang if lang in ("en", "fr") else "en",
+               "key": self.store.canonical(key or thread_key(kind, asset, request)), "text": text, "lang": lang if lang in ("en", "fr", "th") else "en",
                "state": "queued", "created": sl.now(), "deferred": deferred,
                # What the run is for, when its kind does not say (an output is a chat): for the estimates.
                "task": task if task and re.match(r"^(output\.(web|game|ar|print)|derive|finishes)$", task) else None}
@@ -855,8 +871,7 @@ class Worker:
             job["stop_requested"] = True
             proc = job.get("_proc")
         if proc and proc.poll() is None:
-            # SIGINT ends the turn the way Ctrl-C does; the session stays resumable.
-            proc.send_signal(signal.SIGINT)
+            interrupt(proc)   # the session stays resumable
             threading.Timer(15, lambda: proc.poll() is None and proc.terminate()).start()
         return self.view(job)
 
@@ -868,7 +883,7 @@ class Worker:
             procs = [j.get("_proc") for j in self.running.values()]
         for proc in procs:
             if proc and proc.poll() is None:
-                proc.send_signal(signal.SIGINT)
+                interrupt(proc)
         for b in ({self._fake_blender} if self._fake_blender is not None else set(self.blenders.values())):
             b.stop()
 
@@ -1004,15 +1019,15 @@ class Worker:
             job["_proc"] = proc
             # Stopped while it was starting (auth, Blender): stop() had no process to signal.
             if job.get("stop_requested"):
-                proc.send_signal(signal.SIGINT)
+                interrupt(proc)
         # The prompt goes on stdin; a resumed deferred call needs none.
         try:
             if job["kind"] != "resume":
                 proc.stdin.write(job.get("prompt") or job["text"])
             proc.stdin.close()
-        except BrokenPipeError:
+        except OSError:   # already stopped: a broken pipe (EINVAL on Windows)
             pass
-        timer = threading.Timer(MAX_RUN_S, lambda: proc.poll() is None and proc.send_signal(signal.SIGINT))
+        timer = threading.Timer(MAX_RUN_S, lambda: proc.poll() is None and interrupt(proc))
         timer.start()
         result: dict = {}
         partial, last_emit = "", 0.0

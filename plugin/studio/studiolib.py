@@ -1605,10 +1605,11 @@ def derive_task(a: Asset, new: str, text: str, *, target: str = "same", start: s
 
 
 def finish_slug(name: str) -> str:
-    """A finish's name in a file name: "Noir mat" -> "noir-mat" (ar/<model>_ar_noir-mat.usdz)."""
+    """A finish's name in a file name: "Noir mat" -> "noir-mat" (ar/<model>_ar_noir-mat.usdz).
+    Thai letters stay: two finishes named in Thai must not share one file."""
     import unicodedata
-    plain = unicodedata.normalize("NFD", name).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "finish"
+    plain = re.sub(r"[^\x00-\x7f\u0e00-\u0e7f]", "", unicodedata.normalize("NFD", name)).lower()
+    return re.sub(r"[^a-z0-9\u0e00-\u0e7f]+", "-", plain).strip("-") or "finish"
 
 
 def finish_files(a: Asset) -> list[Variant]:

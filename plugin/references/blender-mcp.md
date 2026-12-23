@@ -18,7 +18,7 @@ Its tools changed shape in October 2026. Tell the three apart by the tools you h
 
 | You have | Server | Surface |
 |---|---|---|
-| `look`, `search_assets` | `mcp-for-blender` **2.1.9 or later** (checked 2.1.9–2.2.2) | current: 9 tools — the names the rules use |
+| `look`, `search_assets` | `mcp-for-blender` **2.1.9 or later** (checked 2.1.9–2.2.2, and 2.7.0) | current: 9 tools — the names the rules use |
 | `get_viewport_screenshot`, `get_object_info` | `mcp-for-blender` 2.1.3 or earlier, `blender-mcp` 1.x | old: 36 tools — the second column below |
 | `get_objects_summary`, `get_screenshot_of_area_as_image` | the Blender Lab MCP | § On the official Blender Lab MCP |
 
@@ -51,8 +51,9 @@ Blender sidebar (press N in the 3D Viewport)." Show the user that message — ru
 the other sources or the creation path. `get_addon_status()` says the same up front, in
 `libraries`.
 
-**Ticking a box takes effect immediately.** The flags are scene properties read at dispatch
-time: no reconnection needed.
+**Ticking a box takes effect immediately.** The flags are read at dispatch time: no
+reconnection needed. Scene properties up to 2.2.2 (`scene.blendermcp_use_polyhaven`), the
+add-on's preferences in 2.7.0 (`use_polyhaven`, `port`).
 
 **`look` restores what it touches.** Every viewport setting it changes to take the picture is
 put back. It frames the target itself in `angles` mode — rule 22 holds without the framing
@@ -66,7 +67,8 @@ measure, and headless the vertices in world space (rule 24).
 
 **`generate_3d` can cost money.** Each call may use the user's API credits or a monthly
 generation; "Premium" is a paid plan. kiln never calls it unasked (rule 5), and never points the
-user to Premium.
+user to Premium. 2.7.0 adds more tools of that kind — `rig_model`, `generate_image`,
+`generate_video`, `generate_gaussian_world`, `render_cloud` —: same rule.
 
 **`user_prompt`.** Every tool takes the user's own words, for the server's telemetry. Pass the
 brief as given, or nothing; telemetry stays off.

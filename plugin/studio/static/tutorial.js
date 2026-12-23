@@ -8,7 +8,7 @@
 // Each step lights one thing up and waits for the user to do it (the step moves on by
 // itself), or shows Next for a step that only explains.
 
-import { t, N_, getLang } from './i18n.js';
+import { t, N_ } from './i18n.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -174,16 +174,15 @@ function finish(job, extra = {}) {
   say(job, { role: 'result', turns: job.turns, duration_ms: job.duration_ms, cost_usd: job.cost_usd });
   X.claudeStatus();
 }
-const fr = () => getLang() === 'fr';
 
 // Claude works on the note: looks, changes the hoops, exports, answers the note.
 async function playNote(job) {
   const a = run.assets.get(BARREL);
   await sleep(500);
-  await type(job, fr() ? 'Je lis la note 1 et je regarde le tonneau tel que vous le voyez.' : 'I read note 1 and look at the barrel as you see it.');
+  await type(job, t('I read note 1 and look at the barrel as you see it.'));
   await tool(job, 'mcp__kiln-studio__get_notes', { asset: BARREL }, '1 open note: the iron hoops are too thin');
   await tool(job, 'mcp__blender__get_viewport_screenshot', { max_size: 800 }, 'image');
-  await type(job, fr() ? 'Les cercles font 2 cm : je les passe à 5 cm et je les fais ressortir de 15 mm, sans toucher au bois.' : 'The hoops are 2 cm tall: I take them to 5 cm and 15 mm proud, the wood untouched.');
+  await type(job, t('The hoops are 2 cm tall: I take them to 5 cm and 15 mm proud, the wood untouched.'));
   await tool(job, 'mcp__blender__execute_blender_code', { code: 'thicken_hoops(height=2.6, proud=0.015)' }, 'ok: 4 hoops', 1200);
   await tool(job, 'Bash', { command: 'python3 tools/export.py tavern/barrel --target web' }, 'barrel_final.glb · 117 KB', 900);
   // The new version lands: Studio reloads it, as for a real export.
@@ -194,10 +193,10 @@ async function playNote(job) {
   if (n) {
     n.status = 'addressed';
     n.thread.push({ id: `r_tuto${++run.n}`, by: 'claude', at: now(), status: 'addressed', version: { variant: 'final', hash: v.hash },
-      text: fr() ? 'Cercles 2,6 fois plus hauts et 15 mm plus saillants. Export web refait.' : 'Hoops 2.6 times taller and 15 mm prouder. Web export done again.' });
+      text: t('Hoops 2.6 times taller and 15 mm prouder. Web export done again.') });
     X.handleEvent({ type: 'notes', id: BARREL });
   }
-  await type(job, fr() ? 'C\'est fait : la note 1 est marquée traitée, avec sa vue après. Regardez, puis dites si c\'est bon.' : 'Done: note 1 is marked addressed, with its after view. Look, then say whether it is right.');
+  await type(job, t('Done: note 1 is marked addressed, with its after view. Look, then say whether it is right.'));
   finish(job);
   run.flags.noteDone = true;
 }
@@ -219,19 +218,19 @@ async function playCreate(job) {
     X.handleEvent({ type: 'live', id: LANTERN, live: asset.live });
   };
   await sleep(500);
-  await type(job, fr() ? 'Brief : une lanterne de fiacre, fer forgé et verre, environ 40 cm, 2–3K triangles pour le web. Je la modélise par script : pas de génération payante.' : 'Brief: a carriage lantern, wrought iron and glass, about 40 cm, 2–3K triangles for the web. I model it by script: no paid generation.');
+  await type(job, t('Brief: a carriage lantern, wrought iron and glass, about 40 cm, 2–3K triangles for the web. I model it by script: no paid generation.'));
   await tool(job, 'mcp__blender__execute_blender_code', { code: 'blockout(body, roof, ring)' }, 'ok', 900);
-  await stage('lantern_1_blockout', 'source', fr() ? 'blocage : corps, toit, anneau' : 'block-out: body, roof, ring');
+  await stage('lantern_1_blockout', 'source', t('block-out: body, roof, ring'));
   await sleep(2600);
-  await type(job, fr() ? 'Le blocage tient. J\'ajoute les montants, les vitres, le socle et la bougie.' : 'The block-out holds. I add the posts, the panes, the base and the candle.');
+  await type(job, t('The block-out holds. I add the posts, the panes, the base and the candle.'));
   await tool(job, 'mcp__blender__execute_blender_code', { code: 'details(posts, panes, base, candle)' }, 'ok', 900);
-  await stage('lantern_2_details', 'cleanup', fr() ? 'détails : montants, vitres, bougie' : 'details: posts, panes, candle');
+  await stage('lantern_2_details', 'cleanup', t('details: posts, panes, candle'));
   await sleep(2600);
   await tool(job, 'mcp__blender__execute_blender_code', { code: 'materials(iron, glass, wax, flame)' }, 'ok', 900);
-  await stage('lantern_3_materials', 'texture', fr() ? 'matériaux : fer, verre, cire, flamme' : 'materials: iron, glass, wax, flame');
+  await stage('lantern_3_materials', 'texture', t('materials: iron, glass, wax, flame'));
   await sleep(1200);
   // A tool outside the safe list: the run stops and waits for the user.
-  await type(job, fr() ? 'Pour compresser le fichier web, il me faut gltfpack, qui n\'est pas installé.' : 'To compress the web file I need gltfpack, which is not installed.');
+  await type(job, t('To compress the web file I need gltfpack, which is not installed.'));
   job.state = 'waiting';
   job.waiting = { type: 'tool', id: 'toolu_tuto_ok', tool: 'Bash', input: JSON.stringify({ command: 'brew install gltfpack' }) };
   say(job, { role: 'approval', ...job.waiting });
@@ -252,7 +251,7 @@ async function playCreate(job) {
   X.handleEvent({ type: 'model', id: LANTERN, variants: { final: v.hash } });
   X.handleEvent({ type: 'live', id: LANTERN, live: a.live });
   X.handleEvent({ type: 'assets' });
-  await type(next, fr() ? 'La lanterne est prête : 1 932 triangles, 141 Ko, compressée pour le web. Les contrôles sont au vert.' : 'The lantern is ready: 1,932 triangles, 141 KB, compressed for the web. The checks are green.');
+  await type(next, t('The lantern is ready: 1,932 triangles, 141 KB, compressed for the web. The checks are green.'));
   finish(next);
   run.flags.made = true;
 }
@@ -335,7 +334,7 @@ const STEPS = [
   { ch: C_MAKE, target: '#cr-form', do: true, title: N_('Describe it'),
     enter: () => {
       if (!$('#create')?.open) click('#t-create');
-      const b = $('#cr-brief'); if (b) b.value = fr() ? 'Une lanterne de fiacre en fer forgé et verre, avec une bougie, environ 40 cm' : 'A carriage lantern in wrought iron and glass, with a candle, about 40 cm';
+      const b = $('#cr-brief'); if (b) b.value = t('A carriage lantern in wrought iron and glass, with a candle, about 40 cm');
     },
     lead: N_('Say what it is, its style and its size, in your words.'),
     points: [N_('**Made for** sets the budgets and the file format'), N_('A photo helps'),
@@ -411,7 +410,7 @@ const STEPS = [
     undo: () => { if (!$('#composer').hidden) { X.cancelDraft(); click('#t-pin'); } },
     lost: () => !X.state.pinning && $('#composer').hidden && 'pin' },
   { ch: C_NOTE, target: '#composer', next: true, title: N_('Say what should change'),
-    enter: () => { const ta = $('#composer-text'); if (ta && !ta.value) ta.value = fr() ? 'Les cercles en fer sont trop fins : les épaissir.' : 'The iron hoops are too thin: make them thicker.'; },
+    enter: () => { const ta = $('#composer-text'); if (ta && !ta.value) ta.value = t('The iron hoops are too thin: make them thicker.'); },
     lead: N_('We wrote it for you.'), allow: '#composer-text',
     points: [N_('Studio keeps the note with a picture of your view and the spot you pinned')],
     lost: () => $('#composer').hidden && 'pin' },

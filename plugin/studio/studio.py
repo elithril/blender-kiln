@@ -99,7 +99,8 @@ def cmd_open(args) -> None:
         log.parent.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, str(HERE / "studio.py"), "serve", str(project.root), "--port", str(port)]
         kw: dict = {"stdout": log.open("ab"), "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL,
-                    "cwd": str(project.root)}
+                    "cwd": str(project.root),
+                    "env": dict(os.environ, PYTHONUTF8="1")}   # Thai text on a Windows code page
         if os.name == "nt":
             kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
         else:
@@ -151,6 +152,7 @@ def serve(project: sl.Project, port: int, open_url: str | None = None) -> None:
             os._exit(0)
 
     signal.signal(signal.SIGTERM, bye)
+    st.quit = bye
     print(f"Kiln Studio {server.VERSION} on {info['url']} for {project.root}", flush=True)
     if open_url:
         webbrowser.open(open_url)
@@ -165,19 +167,40 @@ def cmd_serve(args) -> None:
     serve(sl.Project(args.project or "."), args.port or DEFAULT_PORT)
 
 
+def _ask_to_quit(port: int) -> bool:
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", data=b"{}", method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status == 200
+    except OSError:   # URLError and HTTPError included: a Studio older than this route
+        return False
+
+
 def cmd_stop(args) -> None:
     project = find_project(args.root)
     info = running(project)
     if not info:
         print("Kiln Studio is not running for", project.root)
         return
+    def gone(seconds: float) -> bool:
+        deadline = time.monotonic() + seconds
+        while _hello(info["port"], 0.2):
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.1)
+        return True
+
+    # On Windows os.kill ends Studio on the spot, and leaves its Claude run and its Blender
+    # running: ask it to end them itself first.
+    if os.name == "nt" and _ask_to_quit(info["port"]) and gone(20):
+        print(f"Kiln Studio stopped ({info['url']})")
+        return
     try:
         os.kill(info["pid"], signal.SIGTERM)
     except OSError as e:
         raise SystemExit(f"could not stop pid {info['pid']}: {e}")
-    deadline = time.monotonic() + 5  # gone before returning, so a restart gets the same port
-    while _hello(info["port"], 0.2) and time.monotonic() < deadline:
-        time.sleep(0.1)
+    gone(5)  # before returning, so a restart gets the same port
     print(f"Kiln Studio stopped ({info['url']})")
 
 

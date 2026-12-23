@@ -62,6 +62,8 @@ class Studio:
         self.worker = wk.Worker(project, self.emit)
         # A model in AR on the phone: a separate, read-only server, started on the first QR code.
         self.phone = phoneshare.PhoneShare(cache=project.data / "cache" / "ar")
+        # Ends Studio with its Claude run and its Blender (studio.py sets it when it serves).
+        self.quit = None
         # Game and AR outputs made here, without Claude (tools/export_outputs.py): asset id -> kinds.
         self.exporting: dict[str, list[str]] = {}
         self.refresh(initial=True)
@@ -521,6 +523,13 @@ def make_handler(studio: Studio, port_ref: list[int]):
                     studio.refresh()
                     return self._json({"path": rel})
                 body = self._body() if method != "DELETE" else {}
+                if method == "POST" and parts == ["api", "quit"]:
+                    # `studio.py stop` on Windows, where no signal reaches this process.
+                    if studio.quit is None:
+                        return self._err(409, "this Studio was not started by studio.py")
+                    self._json({"ok": True})
+                    threading.Timer(0.2, studio.quit).start()
+                    return None
                 if method == "POST" and parts == ["api", "work", "check"]:
                     # The user looked at these models (all the finished ones when none named).
                     ids = body.get("assets")
@@ -647,14 +656,19 @@ def make_handler(studio: Studio, port_ref: list[int]):
                     md = project.root / "CLAUDE.md"
                     created = False
                     if not md.exists():
-                        fr = body.get("lang") == "fr"
+                        lang = body.get("lang")
                         md.write_text(("# Instructions pour Claude\n\n"
                                        "Claude Code lit ce fichier à chaque session dans ce dossier, depuis le terminal comme depuis Kiln Studio.\n"
                                        "Décrivez ce qui vaut pour tout le projet : l'univers, le style, l'échelle, les budgets.\n\n")
-                                      if fr else
+                                      if lang == "fr" else
+                                      ("# คำสั่งสำหรับ Claude\n\n"
+                                       "Claude Code อ่านไฟล์นี้ในทุกเซสชันของโฟลเดอร์นี้ ทั้งจากเทอร์มินัลและจาก Kiln Studio\n"
+                                       "เขียนสิ่งที่ใช้กับทั้งโปรเจกต์: โลกของเกม สไตล์ มาตราส่วน และงบของโมเดล\n\n")
+                                      if lang == "th" else
                                       ("# Instructions for Claude\n\n"
                                        "Claude Code reads this file in every session in this folder, from the terminal and from Kiln Studio.\n"
-                                       "Say what holds for the whole project: the world, the style, the scale, the budgets.\n\n"))
+                                       "Say what holds for the whole project: the world, the style, the scale, the budgets.\n\n"),
+                                      encoding="utf-8")
                         created = True
                     opener = "open" if sys.platform == "darwin" else "xdg-open" if sys.platform.startswith("linux") else None
                     if opener:

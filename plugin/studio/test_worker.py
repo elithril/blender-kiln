@@ -14,6 +14,7 @@ import http.client
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -429,6 +430,10 @@ class Hook(unittest.TestCase):
         self.assertEqual(self.c("Read", file_path="/etc/hosts"), "allow")
         self.assertEqual(self.c("mcp__blender__execute_blender_code", code="x"), "allow")
         self.assertEqual(self.c("mcp__blender__generate_hyper3d_model_via_text", text_prompt="x"), "defer")
+        for paid in ("generate_3d", "generate_image", "generate_video", "generate_gaussian_world", "rig_model", "render_cloud"):
+            self.assertEqual(self.c(f"mcp__blender__{paid}"), "defer", paid)
+        for free in ("look", "get_scene_info", "get_addon_status", "search_assets", "import_asset"):
+            self.assertEqual(self.c(f"mcp__blender__{free}"), "allow", free)
         self.assertEqual(self.c("mcp__kiln-studio__reply_to_note"), "allow")
         self.assertEqual(self.c("Write", file_path="/work/project/props/a.md"), "allow")
         self.assertEqual(self.c("Edit", file_path="/work/project/../other/a.md"), "defer")
@@ -588,6 +593,34 @@ class Api(Base):
         self.assertIn("claude", kinds)
         self.assertEqual(self.req("POST", "/api/claude/jobs", {"kind": "nope"})[0], 400)
         self.assertEqual(self.req("POST", "/api/claude/jobs/j_zzzzzz/stop", {})[0], 404)
+
+    def test_quit_is_studios_own(self) -> None:
+        self.assertEqual(self.req("POST", "/api/quit", {})[0], 409)   # not served by studio.py
+        asked = threading.Event()
+        self.studio.quit = asked.set
+        self.assertEqual(self.req("POST", "/api/quit", {})[0], 200)
+        self.assertTrue(asked.wait(5))
+
+
+class Interrupt(unittest.TestCase):
+    def test_a_run_ends(self) -> None:
+        """What claude -p is to Studio: a process with a child of its own (an MCP server)."""
+        code = ("import subprocess, sys, time\n"
+                "c = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)'])\n"
+                "print('up', flush=True)\ntime.sleep(60)")
+        p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             text=True, start_new_session=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(lambda: p.poll() is None and p.kill())
+        self.assertEqual({p.stdout.readline().strip() for _ in range(2)}, {"up", "1"})
+        wk.interrupt(p)
+        p.wait(10)
+        if sys.platform == "win32":
+            # The child holds the same pipe: it reads to its end only once the child ended too.
+            t = threading.Thread(target=p.stdout.read, daemon=True)
+            t.start()
+            t.join(10)
+            self.assertFalse(t.is_alive(), "the run's child process is still running")
 
 
 if __name__ == "__main__":

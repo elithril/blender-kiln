@@ -48,6 +48,10 @@ WORDS = {
            "android": "Voir en AR — Android", "none": "Pas de fichier AR pour ce téléphone.",
            "foot": "Partagé depuis Kiln Studio sur votre ordinateur, pendant {m} minutes, sur ce Wi-Fi seulement.",
            "finish": "Finition", "nousdz": "Sur iPhone, cette finition n'a pas encore son fichier AR : l'AR montre la matière du modèle."},
+    "th": {"title": "{name} ใน AR", "lead": "วางโมเดลในห้องของคุณด้วยโทรศัพท์เครื่องนี้", "ios": "ดูใน AR — iPhone, iPad",
+           "android": "ดูใน AR — Android", "none": "ไม่มีไฟล์ AR สำหรับโทรศัพท์เครื่องนี้",
+           "foot": "แชร์จาก Kiln Studio บนคอมพิวเตอร์ของคุณ เป็นเวลา {m} นาที เฉพาะใน Wi-Fi นี้",
+           "finish": "ผิววัสดุ", "nousdz": "บน iPhone ผิววัสดุนี้ยังไม่มีไฟล์ AR ของตัวเอง AR จะแสดงวัสดุเดิมของโมเดล"},
 }
 
 

@@ -63,7 +63,7 @@ def kfmt(n: float) -> str:
 # (the request a note to Claude would make): each a list of [code, params] segments,
 # joined by a space. `text`, `fix` and `ask` are the same, rendered in English, for the
 # CLI and for anything reading the JSON as before. The page renders the codes itself, in
-# the user's language (static/i18n/fr.json holds the French of every code).
+# the user's language (static/i18n/<lang>.json holds every code's words).
 #
 # Placeholders: {name} as given, or {name:fmt}: n (12,018), k (12K), px (1024px),
 # d2 (0.42), m2 / m3 (0.42 m), sm3 (+0.012 m), mm1 (4.2 mm), m0 (1,250 m), pct (77%), spct (−77%),
@@ -140,7 +140,7 @@ MESSAGES: dict[str, str | list[str]] = {
 }
 
 # The words a `w` placeholder, a check's label or a licence entry's label can hold: the
-# page translates each (static/i18n/fr.json "ui"); test_studio.py checks they are all there.
+# page translates each (static/i18n/<lang>.json "ui"); test_studio.py checks they are all there.
 WORDS = ("lightweight", "balanced", "detailed", "hero/character", "prop", "background",
          "character", "chair", "table", "door", "tier", "type")
 LABELS = ("Triangles", "Size", "On the ground", "Textures", "Compression", "Licences", "Format")
